@@ -34,6 +34,10 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 .btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .file{display:block;text-align:center;line-height:44px;margin-bottom:16px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{font:inherit;font-size:14px;font-weight:500;min-height:36px;min-width:52px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.presets button.on{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.presets button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .hr{border:0;border-top:1px solid var(--line);margin:4px 0 16px}
 .main{display:flex;flex-direction:column;gap:14px}
@@ -76,7 +80,9 @@ h2{font-size:19px;margin:0 0 10px}
       <label class="btn pri file">העלאת תמונה<input type="file" id="file" accept="image/*"></label>
 
       <div class="ctl"><label for="w">רוחב בפיקסלים <span class="hint" id="dim"></span></label>
-        <div class="pair"><input type="range" id="w" min="8" max="600" value="120"><input class="num" type="number" data-for="w" min="8" max="600" value="120" aria-label="רוחב"></div></div>
+        <div class="pair"><input type="range" id="w" min="8" max="1920" value="120"><input class="num" type="number" data-for="w" min="8" max="3840" value="120" aria-label="רוחב"></div>
+        <div class="presets" id="presets" aria-label="רוחבים מוכנים"><button type="button" data-w="120">120</button><button type="button" data-w="300">300</button><button type="button" data-w="600">600</button><button type="button" data-w="1080">1080</button><button type="button" data-w="1920">1920</button><button type="button" data-w="orig">מקורי</button></div>
+        <p class="hint">ברוחב גדול (1080 ומעלה) החישוב לוקח כמה שניות.</p></div>
 
       <div class="ctl"><label for="asp">יחס גובה פיקסל</label>
         <p class="hint">1 = ריבועי. מעל 1 לפיקסל שגבוה יותר מרוחבו (למשל עין סריגה).</p>
@@ -101,7 +107,7 @@ h2{font-size:19px;margin:0 0 10px}
       <label class="chk"><input type="checkbox" id="dith"> דיתרינג (פיזור שגיאה)</label>
       <hr class="hr">
       <div class="ctl"><label for="zoom">גודל פיקסל בתצוגה</label>
-        <div class="pair"><input type="range" id="zoom" min="1" max="40" value="6"><button class="btn" id="fit" type="button">התאם</button></div></div>
+        <div class="pair"><input type="range" id="zoom" min="0.1" max="40" step="0.1" value="6"><button class="btn" id="fit" type="button">התאם</button></div></div>
       <label class="chk"><input type="checkbox" id="grid" checked> רשת</label>
 
       <div class="row">
@@ -136,6 +142,7 @@ h2{font-size:19px;margin:0 0 10px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const val=id=>{const n=document.querySelector(`.num[data-for="${id}"]`);return +(n?n.value:$(id).value)};
 const st={src:null,W:0,H:0,rgb:null,lab:null,cent:null,cnt:null,pal:[],idx:null,sets:[],view:'q',z:6};
 
 function lin(c){c/=255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4}
@@ -152,7 +159,7 @@ function rng(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function d2(A,i,B,j){const a=A[i]-B[j],b=A[i+1]-B[j+1],c=A[i+2]-B[j+2];return a*a+b*b+c*c}
 
 function resample(){
-  const img=st.src,W=+$('w').value,asp=+$('asp').value;
+  const img=st.src,W=val('w'),asp=val('asp');
   const H=Math.max(1,Math.round(img.height/img.width*W/asp));
   let c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);
   while(c.width/2>W&&c.height/2>H){const n=document.createElement('canvas');n.width=Math.max(W,c.width>>1);n.height=Math.max(H,c.height>>1);
@@ -191,7 +198,7 @@ function merge(T){
 function nearest(L,i,ks){let b=ks[0],bd=1e18;for(const k of ks){const e=d2(L,i,st.pal[k].lab,0);if(e<bd){bd=e;b=k}}return b}
 
 function rows(){
-  const {W,H,lab}=st,K=st.pal.length,M=+$('maxr').value,minP=+$('minp').value,dith=$('dith').checked,all=[...Array(K).keys()];
+  const {W,H,lab}=st,K=st.pal.length,M=val('maxr'),minP=val('minp'),dith=$('dith').checked,all=[...Array(K).keys()];
   const near=new Uint8Array(W*H);for(let i=0;i<W*H;i++)near[i]=nearest(lab,i*3,all);
   const idx=new Uint8Array(W*H),buf=dith?Float32Array.from(st.rgb):null,tmp=new Float32Array(3);st.sets=[];
   for(let y=0;y<H;y++){const c=new Int32Array(K);for(let x=0;x<W;x++)c[near[y*W+x]]++;
@@ -221,12 +228,12 @@ function drawChart(cv,rs,z,grid,src){
   const sw=Math.max(z,10),n=maxUsed();rs.width=n*sw;rs.height=H*z;const r=rs.getContext('2d');
   st.sets.forEach((s,y)=>s.forEach((k,j)=>{r.fillStyle=hex(st.pal[k].rgb);r.fillRect(j*sw,y*z,sw-(sw>6?2:0),Math.max(1,z-(z>=5?1:0)))}));
 }
-function render(){drawChart($('cv'),$('rs'),st.z,$('grid').checked,st.view==='src');
-  for(const c of[$('cv'),$('rs')]){c.style.width=c.width+'px';c.style.height=c.height+'px'}}
+function render(){const zi=Math.max(1,Math.round(st.z)),f=st.z/zi;drawChart($('cv'),$('rs'),zi,$('grid').checked,st.view==='src');
+  for(const c of[$('cv'),$('rs')]){c.style.width=c.width*f+'px';c.style.height=c.height*f+'px'}}
 
 function panels(){
   const n=st.W*st.H,K=st.pal.length,M=maxUsed(),counts=new Array(K).fill(0);for(let i=0;i<n;i++)counts[st.idx[i]]++;
-  const lim=+$('maxr').value;
+  const lim=val('maxr');
   $('stats').innerHTML=[[K,'צבעים בפלטה'],[M,'מקס׳ בשורה (מגבלה '+lim+')'],[st.H,'שורות'],[st.W,'פיקסלים בשורה']]
     .map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
   $('pal').innerHTML=st.pal.map((p,k)=>`<label class="sw"><input type="color" data-k="${k}" value="${hex(p.rgb)}" aria-label="צבע ${k+1}"><div><div class="hx">${hex(p.rgb).toUpperCase()}</div><div class="pc"><bdi>${(counts[k]/n*100).toFixed(1)}%</bdi> מהשטח<br>ב־${st.sets.filter(s=>s.includes(k)).length} שורות</div></div></label>`).join('');
@@ -234,14 +241,14 @@ function panels(){
   $('hist').innerHTML=h.map((v,c)=>c?`<div class="r"><span>${c} ${c===1?'צבע':'צבעים'}</span><div class="t"><i style="width:${(v/st.H*100).toFixed(1)}%"></i></div><span class="n">${v}</span></div>`:'').join('');
 }
 
-function fit(){const avail=$('stage').clientWidth-30,M=Math.max(+$('maxr').value,1);
-  let z=Math.floor((avail-M*10-8)/st.W);const zh=Math.floor(window.innerHeight*0.7/st.H);
-  z=Math.max(1,Math.min(z,Math.max(zh,2),40));st.z=z;$('zoom').value=z}
+function fit(){const avail=$('stage').clientWidth-30,M=Math.max(val('maxr'),1);
+  let z=(avail-M*10-8)/st.W;const zh=window.innerHeight*0.7/st.H;
+  z=Math.min(z,Math.max(zh,2),40);z=z>=1?Math.floor(z):Math.max(0.1,Math.floor(z*10)/10);st.z=z;$('zoom').value=z}
 
 let pend=9,tm;
 function run(l){pend=Math.min(pend,l);clearTimeout(tm);$('status').innerHTML='<span class="busy">מחשב…</span>';
   tm=setTimeout(()=>{const p=pend;pend=9;
-    try{if(p<=0){resample();kmeans(+$('k').value)}if(p<=1)merge(+$('th').value);if(p<=2)rows();if(p<=0)fit();render();if(p<=2)panels();
+    try{if(p<=0){resample();kmeans(val('k'))}if(p<=1)merge(val('th'));if(p<=2)rows();if(p<=0)fit();render();if(p<=2)panels();
       $('status').textContent='רחפו מעל התמונה לפרטי השורה. אפשר גם לגרור תמונה לכאן.'}
     catch(e){$('status').textContent='שגיאה בעיבוד: '+e.message}},90)}
 
@@ -249,11 +256,15 @@ const lvl={w:0,asp:0,k:0,th:1,maxr:2,minp:2,dith:2,zoom:3,grid:3};
 for(const r of document.querySelectorAll('input[type=range]')){const num=document.querySelector(`.num[data-for="${r.id}"]`);
   r.addEventListener('input',()=>{if(num)num.value=r.value;if(r.id==='zoom')st.z=+r.value;run(lvl[r.id])});
   if(num)num.addEventListener('change',()=>{const v=Math.min(+num.max,Math.max(+num.min,+num.value||+num.min));num.value=v;r.value=v;run(lvl[r.id])})}
+function markPreset(){const w=val('w');for(const b of $('presets').children)b.classList.toggle('on',b.dataset.w==='orig'?(st.src&&w===st.src.width):+b.dataset.w===w)}
+function setW(w){w=Math.max(8,Math.min(3840,Math.round(w)));$('w').value=w;document.querySelector('.num[data-for="w"]').value=w;markPreset();run(0)}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setW(b.dataset.w==='orig'?st.src.width:+b.dataset.w)});
+$('w').addEventListener('input',markPreset);document.querySelector('.num[data-for="w"]').addEventListener('change',markPreset);
 $('dith').addEventListener('change',()=>run(2));$('grid').addEventListener('change',()=>run(3));
 $('fit').addEventListener('click',()=>{fit();run(3)});
 
 function loadFile(f){if(!f||!f.type.startsWith('image/'))return;const u=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>{st.src=im;$('sampleNote').style.display='none';run(0)};im.onerror=()=>toast('לא הצלחתי לקרוא את הקובץ');im.src=u}
+  im.onload=()=>{st.src=im;$('sampleNote').style.display='none';markPreset();run(0)};im.onerror=()=>toast('לא הצלחתי לקרוא את הקובץ');im.src=u}
 $('file').addEventListener('change',e=>loadFile(e.target.files[0]));
 const stg=$('stage');
 stg.addEventListener('dragover',e=>{e.preventDefault();stg.classList.add('drag')});
@@ -283,9 +294,9 @@ async function save(name,data){
   if(d){try{await d.save({filename:name,data});toast('הקובץ נשמר')}catch(e){toast(e&&e.code==='declined'?'ההורדה בוטלה':'לא ניתן להוריד בתצוגה הזו')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click()}
 const blob=c=>new Promise(r=>c.toBlob(r,'image/png'));
-const base=()=>`colors-${st.W}x${st.H}-${st.pal.length}c-max${+$('maxr').value}`;
+const base=()=>`colors-${st.W}x${st.H}-${st.pal.length}c-max${val('maxr')}`;
 $('exPng').addEventListener('click',async()=>{paintSmall(false);save(base()+'.png',await blob(small))});
-$('exBig').addEventListener('click',async()=>{const z=Math.max(10,st.z),a=document.createElement('canvas'),b=document.createElement('canvas');
+$('exBig').addEventListener('click',async()=>{const z=Math.max(1,Math.min(Math.max(10,Math.round(st.z)),Math.floor(12000/st.W),Math.floor(12000/st.H))),a=document.createElement('canvas'),b=document.createElement('canvas');
   drawChart(a,b,z,true,false);const o=document.createElement('canvas'),g=12;o.width=a.width+b.width+g;o.height=a.height;const x=o.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(a,0,0);x.drawImage(b,a.width+g,0);save(base()+'-chart.png',await blob(o))});
 $('exCsv').addEventListener('click',()=>{const L=['row_from_top,row_from_bottom,colors,hex_list,pixel_counts'];
@@ -304,7 +315,7 @@ function sample(){const c=document.createElement('canvas');c.width=480;c.height=
     for(let p=0;p<5;p++){x.beginPath();x.arc(fx+Math.cos(p*1.256)*s,fy+Math.sin(p*1.256)*s,s*.7,0,7);x.fill()}x.fillStyle='#7a4b1e';x.beginPath();x.arc(fx,fy,s*.5,0,7);x.fill()}
   return c}
 
-st.src=sample();run(0);
+st.src=sample();markPreset();run(0);
 let rw;window.addEventListener('resize',()=>{clearTimeout(rw);rw=setTimeout(()=>{if(st.idx){fit();render()}},200)});
 }
 </script>
