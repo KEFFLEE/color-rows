@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>חלוקת צבעים לשורות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: workshop tool – precise, calm, practical
+   IDEA: a jacquard / knitting chart on graph paper, one yarn set per row
+   PICTURE: the quantized image itself, large, with a per-row yarn strip beside it
+   COLOUR and TYPE: white ground, ink, indigo accent; Heebo throughout
+   LAYOUT: control column + large chart; palette and row stats underneath */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101218);--ink:light-dark(#14161f,#e8eaf2);--mute:light-dark(#5b6070,#9aa0b4);--line:light-dark(#e3e6ef,#262a36);--panel:light-dark(#f4f5fa,#171a23);--acc:light-dark(#2b3a8f,#9aa8ff);--accInk:light-dark(#ffffff,#0d1030)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1440px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.05;margin:0 0 6px;text-wrap:balance;font-weight:700}
+.sub{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.app{display:grid;grid-template-columns:310px minmax(0,1fr);gap:24px;align-items:start}
+.side{background:var(--panel);border-radius:14px;padding:18px 18px 8px;position:sticky;top:12px}
+.ctl{margin-bottom:16px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-weight:500;font-size:15px}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 6px;line-height:1.4}
+.pair{display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--acc);height:32px}
+.num{width:76px;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:center}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px;font-weight:500;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.btn{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.file{display:block;text-align:center;line-height:44px;margin-bottom:16px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.hr{border:0;border-top:1px solid var(--line);margin:4px 0 16px}
+.main{display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:15px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mute);margin-inline-start:4px}
+.stage{overflow:auto;border:1px solid var(--line);border-radius:14px;padding:12px;max-height:78vh;background:repeating-conic-gradient(var(--panel) 0 25%,var(--bg) 0 50%) 0 0/16px 16px;position:relative}
+.stage.drag{outline:3px dashed var(--acc);outline-offset:-6px}
+.wrap{display:inline-flex;gap:8px;position:relative;align-items:flex-start}
+canvas{display:block;image-rendering:pixelated}
+#hl{position:absolute;inset-inline:-4px;height:0;border:2px solid var(--acc);border-radius:2px;pointer-events:none;display:none}
+.status{font-size:14px;color:var(--mute);min-height:22px;font-variant-numeric:tabular-nums}
+.busy{color:var(--acc);font-weight:500}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+h2{font-size:19px;margin:0 0 10px}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px}
+.sw input{width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer;flex:none}
+.sw div{font-size:14px;line-height:1.3}
+.sw .hx{font-weight:500;direction:ltr;text-align:right}
+.sw .pc{color:var(--mute);font-variant-numeric:tabular-nums}
+.hist .r{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px;margin-bottom:6px}
+.hist .t{height:16px;background:var(--panel);border-radius:4px;overflow:hidden}
+.hist .t i{display:block;height:100%;background:var(--acc)}
+.hist .n{text-align:left;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+#toast{position:fixed;bottom:18px;inset-inline-start:50%;transform:translateX(50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;order:2}.main{order:1}.cols{grid-template-columns:minmax(0,1fr)}.stage{max-height:62vh}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>חלוקת דימוי לצבעים, עם הגבלה לכל שורה</h1>
+  <p class="sub">מצמצמים את התמונה לפלטה, ממזגים גוונים קרובים לפי סף, ומגבילים כמה צבעים יופיעו בכל שורת פיקסלים, כמו מספר החוטים לשורה בסריגה או באריגת ז׳קארד.</p>
+
+  <div class="app">
+    <aside class="side" aria-label="הגדרות">
+      <label class="btn pri file">העלאת תמונה<input type="file" id="file" accept="image/*"></label>
+
+      <div class="ctl"><label for="w">רוחב בפיקסלים <span class="hint" id="dim"></span></label>
+        <div class="pair"><input type="range" id="w" min="8" max="600" value="120"><input class="num" type="number" data-for="w" min="8" max="600" value="120" aria-label="רוחב"></div></div>
+
+      <div class="ctl"><label for="asp">יחס גובה פיקסל</label>
+        <p class="hint">1 = ריבועי. מעל 1 לפיקסל שגבוה יותר מרוחבו (למשל עין סריגה).</p>
+        <div class="pair"><input type="range" id="asp" min="0.5" max="2" step="0.05" value="1"><input class="num" type="number" data-for="asp" min="0.5" max="2" step="0.05" value="1" aria-label="יחס גובה"></div></div>
+
+      <hr class="hr">
+      <div class="ctl"><label for="k">מספר צבעים בפלטה</label>
+        <div class="pair"><input type="range" id="k" min="2" max="32" value="8"><input class="num" type="number" data-for="k" min="2" max="32" value="8" aria-label="מספר צבעים"></div></div>
+
+      <div class="ctl"><label for="th">סף מיזוג (Threshold)</label>
+        <p class="hint">צבעים שהמרחק ביניהם (ΔE) קטן מהסף מתמזגים לצבע אחד. 0 = בלי מיזוג.</p>
+        <div class="pair"><input type="range" id="th" min="0" max="50" value="8"><input class="num" type="number" data-for="th" min="0" max="50" value="8" aria-label="סף מיזוג"></div></div>
+
+      <hr class="hr">
+      <div class="ctl"><label for="maxr">מקסימום צבעים בשורה</label>
+        <div class="pair"><input type="range" id="maxr" min="1" max="12" value="3"><input class="num" type="number" data-for="maxr" min="1" max="12" value="3" aria-label="מקסימום צבעים בשורה"></div></div>
+
+      <div class="ctl"><label for="minp">סף נוכחות בשורה</label>
+        <p class="hint">צבע שמופיע בשורה בפחות פיקסלים מהמספר הזה מוחלף בצבע הקרוב לו מבין צבעי השורה.</p>
+        <div class="pair"><input type="range" id="minp" min="0" max="40" value="0"><input class="num" type="number" data-for="minp" min="0" max="40" value="0" aria-label="סף נוכחות"></div></div>
+
+      <label class="chk"><input type="checkbox" id="dith"> דיתרינג (פיזור שגיאה)</label>
+      <hr class="hr">
+      <div class="ctl"><label for="zoom">גודל פיקסל בתצוגה</label>
+        <div class="pair"><input type="range" id="zoom" min="1" max="40" value="6"><button class="btn" id="fit" type="button">התאם</button></div></div>
+      <label class="chk"><input type="checkbox" id="grid" checked> רשת</label>
+
+      <div class="row">
+        <button class="btn" id="exPng" type="button">PNG בגודל אמיתי</button>
+        <button class="btn" id="exBig" type="button">PNG מוגדל עם רשת</button>
+        <button class="btn" id="exCsv" type="button">CSV צבעים לפי שורה</button>
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="bar" id="stats"></div>
+      <div class="stage" id="stage">
+        <div class="wrap" id="wrap"><canvas id="rs" aria-label="צבעים בכל שורה"></canvas><canvas id="cv" aria-label="התמונה אחרי חלוקה לצבעים"></canvas><div id="hl"></div></div>
+      </div>
+      <div class="bar">
+        <button class="btn" id="cmp" type="button">החזק כדי לראות מקור</button>
+        <div class="status" id="status">רחפו מעל התמונה לפרטי השורה. אפשר גם לגרור תמונה לכאן.</div>
+      </div>
+      <p class="note" id="sampleNote">מוצגת תמונת דוגמה שנוצרה לבדיקה. העלו תמונה משלכם.</p>
+
+      <div class="cols">
+        <div><h2>פלטה</h2><div class="pal" id="pal"></div>
+          <div class="row"><button class="btn" id="copyHex" type="button">העתק קודי HEX</button></div>
+          <p class="note">לחיצה על דוגמית מחליפה את הצבע בתצוגה ובייצוא, בלי לשנות את חלוקת הפיקסלים. שינוי סף או מספר צבעים מאפס את ההחלפות.</p></div>
+        <div class="hist"><h2>שורות לפי מספר צבעים</h2><div id="hist"></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const st={src:null,W:0,H:0,rgb:null,lab:null,cent:null,cnt:null,pal:[],idx:null,sets:[],view:'q',z:6};
+
+function lin(c){c/=255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4}
+function rgb2lab(r,g,b){const R=lin(r),G=lin(g),B=lin(b);const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((R*0.4124+G*0.3576+B*0.1805)/0.95047),y=f(R*0.2126+G*0.7152+B*0.0722),z=f((R*0.0193+G*0.1192+B*0.9505)/1.08883);
+  return [116*y-16,500*(x-y),200*(y-z)]}
+function lab2rgb(L,a,b){const y0=(L+16)/116,x0=a/500+y0,z0=y0-b/200;const fi=t=>t**3>0.008856?t**3:(t-16/116)/7.787;
+  const x=fi(x0)*0.95047,y=fi(y0),z=fi(z0)*1.08883;
+  const g=c=>{c=c<=0.0031308?12.92*c:1.055*c**(1/2.4)-0.055;return Math.max(0,Math.min(255,Math.round(c*255)))};
+  return [g(x*3.2406-y*1.5372-z*0.4986),g(-x*0.9689+y*1.8758+z*0.0415),g(x*0.0557-y*0.2040+z*1.0570)]}
+const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function rng(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function d2(A,i,B,j){const a=A[i]-B[j],b=A[i+1]-B[j+1],c=A[i+2]-B[j+2];return a*a+b*b+c*c}
+
+function resample(){
+  const img=st.src,W=+$('w').value,asp=+$('asp').value;
+  const H=Math.max(1,Math.round(img.height/img.width*W/asp));
+  let c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);
+  while(c.width/2>W&&c.height/2>H){const n=document.createElement('canvas');n.width=Math.max(W,c.width>>1);n.height=Math.max(H,c.height>>1);
+    const nx=n.getContext('2d');nx.imageSmoothingQuality='high';nx.drawImage(c,0,0,n.width,n.height);c=n}
+  const o=document.createElement('canvas');o.width=W;o.height=H;const ox=o.getContext('2d');ox.imageSmoothingQuality='high';ox.drawImage(c,0,0,W,H);
+  const d=ox.getImageData(0,0,W,H).data;st.W=W;st.H=H;st.rgb=new Float32Array(W*H*3);st.lab=new Float32Array(W*H*3);
+  for(let i=0;i<W*H;i++){const a=d[i*4+3]/255,r=d[i*4]*a+255*(1-a),g=d[i*4+1]*a+255*(1-a),b=d[i*4+2]*a+255*(1-a);
+    st.rgb[i*3]=r;st.rgb[i*3+1]=g;st.rgb[i*3+2]=b;st.lab.set(rgb2lab(r,g,b),i*3)}
+  $('dim').textContent=W+'×'+H;
+}
+
+function kmeans(K){
+  const n=st.W*st.H,L=st.lab,r=rng(7),step=Math.max(1,Math.floor(n/24000)),S=[];
+  for(let i=0;i<n;i+=step)S.push(i*3);
+  const m=S.length;K=Math.min(K,m);const C=new Float32Array(K*3),dd=new Float32Array(m).fill(1e12);
+  const p0=S[Math.floor(r()*m)];C[0]=L[p0];C[1]=L[p0+1];C[2]=L[p0+2];
+  for(let k=1;k<K;k++){let sum=0;for(let j=0;j<m;j++){const e=d2(L,S[j],C,(k-1)*3);if(e<dd[j])dd[j]=e;sum+=dd[j]}
+    let t=r()*sum,j=0;for(;j<m-1;j++){t-=dd[j];if(t<=0)break}C[k*3]=L[S[j]];C[k*3+1]=L[S[j]+1];C[k*3+2]=L[S[j]+2]}
+  const cnt=new Float64Array(K);
+  for(let it=0;it<14;it++){const acc=new Float64Array(K*3);cnt.fill(0);
+    for(let j=0;j<m;j++){const i=S[j];let b=0,bd=1e18;for(let k=0;k<K;k++){const e=d2(L,i,C,k*3);if(e<bd){bd=e;b=k}}
+      cnt[b]++;acc[b*3]+=L[i];acc[b*3+1]+=L[i+1];acc[b*3+2]+=L[i+2]}
+    for(let k=0;k<K;k++)if(cnt[k]){C[k*3]=acc[k*3]/cnt[k];C[k*3+1]=acc[k*3+1]/cnt[k];C[k*3+2]=acc[k*3+2]/cnt[k]}}
+  st.cent=Array.from({length:K},(_,k)=>[C[k*3],C[k*3+1],C[k*3+2]]);st.cnt=Array.from(cnt);
+}
+
+function merge(T){
+  const P=st.cent.map((c,k)=>({lab:c.slice(),n:st.cnt[k]})).filter(p=>p.n>0),T2=T*T;
+  while(P.length>1){let bi=0,bj=1,bd=1e18;
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const e=d2(P[i].lab,0,P[j].lab,0);if(e<bd){bd=e;bi=i;bj=j}}
+    if(bd>T2)break;const a=P[bi],b=P[bj],n=a.n+b.n;a.lab=a.lab.map((v,q)=>(v*a.n+b.lab[q]*b.n)/n);a.n=n;P.splice(bj,1)}
+  P.sort((a,b)=>a.lab[0]-b.lab[0]);
+  st.pal=P.map(p=>{const o=lab2rgb(p.lab[0],p.lab[1],p.lab[2]);return{lab:p.lab,o,rgb:o.slice()}});
+}
+
+function nearest(L,i,ks){let b=ks[0],bd=1e18;for(const k of ks){const e=d2(L,i,st.pal[k].lab,0);if(e<bd){bd=e;b=k}}return b}
+
+function rows(){
+  const {W,H,lab}=st,K=st.pal.length,M=+$('maxr').value,minP=+$('minp').value,dith=$('dith').checked,all=[...Array(K).keys()];
+  const near=new Uint8Array(W*H);for(let i=0;i<W*H;i++)near[i]=nearest(lab,i*3,all);
+  const idx=new Uint8Array(W*H),buf=dith?Float32Array.from(st.rgb):null,tmp=new Float32Array(3);st.sets=[];
+  for(let y=0;y<H;y++){const c=new Int32Array(K);for(let x=0;x<W;x++)c[near[y*W+x]]++;
+    const cand=all.filter(k=>c[k]>0);let keep=cand.filter(k=>c[k]>=minP);if(!keep.length)keep=cand;
+    keep.sort((a,b)=>c[b]-c[a]);keep=keep.slice(0,M);
+    for(let x=0;x<W;x++){const i=y*W+x;let k;
+      if(!dith){k=keep.includes(near[i])?near[i]:nearest(lab,i*3,keep)}
+      else{const r=Math.max(0,Math.min(255,buf[i*3])),g=Math.max(0,Math.min(255,buf[i*3+1])),b=Math.max(0,Math.min(255,buf[i*3+2]));
+        tmp.set(rgb2lab(r,g,b));k=nearest(tmp,0,keep);const o=st.pal[k].o;
+        for(let q=0;q<3;q++){const e=buf[i*3+q]-o[q];
+          if(x+1<W)buf[(i+1)*3+q]+=e*7/16;
+          if(y+1<H){if(x>0)buf[(i+W-1)*3+q]+=e*3/16;buf[(i+W)*3+q]+=e*5/16;if(x+1<W)buf[(i+W+1)*3+q]+=e/16}}}
+      idx[i]=k}
+    const used=new Set();for(let x=0;x<W;x++)used.add(idx[y*W+x]);st.sets.push([...used].sort((a,b)=>a-b))}
+  st.idx=idx;
+}
+
+const small=document.createElement('canvas');
+function paintSmall(src){const {W,H}=st;small.width=W;small.height=H;const x=small.getContext('2d'),im=x.createImageData(W,H);
+  for(let i=0;i<W*H;i++){const c=src?[st.rgb[i*3],st.rgb[i*3+1],st.rgb[i*3+2]]:st.pal[st.idx[i]].rgb;im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=255}
+  x.putImageData(im,0,0)}
+function maxUsed(){return st.sets.reduce((m,s)=>Math.max(m,s.length),1)}
+function drawChart(cv,rs,z,grid,src){
+  const {W,H}=st;paintSmall(src);cv.width=W*z;cv.height=H*z;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(small,0,0,W*z,H*z);
+  if(grid&&z>=5){for(let i=0;i<=W;i++){x.fillStyle=i%10?'rgba(0,0,0,.16)':'rgba(0,0,0,.5)';x.fillRect(Math.min(i*z,W*z-1),0,1,H*z)}
+    for(let j=0;j<=H;j++){x.fillStyle=(H-j)%10?'rgba(0,0,0,.16)':'rgba(0,0,0,.5)';x.fillRect(0,Math.min(j*z,H*z-1),W*z,1)}}
+  const sw=Math.max(z,10),n=maxUsed();rs.width=n*sw;rs.height=H*z;const r=rs.getContext('2d');
+  st.sets.forEach((s,y)=>s.forEach((k,j)=>{r.fillStyle=hex(st.pal[k].rgb);r.fillRect(j*sw,y*z,sw-(sw>6?2:0),Math.max(1,z-(z>=5?1:0)))}));
+}
+function render(){drawChart($('cv'),$('rs'),st.z,$('grid').checked,st.view==='src');
+  for(const c of[$('cv'),$('rs')]){c.style.width=c.width+'px';c.style.height=c.height+'px'}}
+
+function panels(){
+  const n=st.W*st.H,K=st.pal.length,M=maxUsed(),counts=new Array(K).fill(0);for(let i=0;i<n;i++)counts[st.idx[i]]++;
+  const lim=+$('maxr').value;
+  $('stats').innerHTML=[[K,'צבעים בפלטה'],[M,'מקס׳ בשורה (מגבלה '+lim+')'],[st.H,'שורות'],[st.W,'פיקסלים בשורה']]
+    .map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('pal').innerHTML=st.pal.map((p,k)=>`<label class="sw"><input type="color" data-k="${k}" value="${hex(p.rgb)}" aria-label="צבע ${k+1}"><div><div class="hx">${hex(p.rgb).toUpperCase()}</div><div class="pc"><bdi>${(counts[k]/n*100).toFixed(1)}%</bdi> מהשטח<br>ב־${st.sets.filter(s=>s.includes(k)).length} שורות</div></div></label>`).join('');
+  const h=new Array(M+1).fill(0);st.sets.forEach(s=>h[s.length]++);
+  $('hist').innerHTML=h.map((v,c)=>c?`<div class="r"><span>${c} ${c===1?'צבע':'צבעים'}</span><div class="t"><i style="width:${(v/st.H*100).toFixed(1)}%"></i></div><span class="n">${v}</span></div>`:'').join('');
+}
+
+function fit(){const avail=$('stage').clientWidth-30,M=Math.max(+$('maxr').value,1);
+  let z=Math.floor((avail-M*10-8)/st.W);const zh=Math.floor(window.innerHeight*0.7/st.H);
+  z=Math.max(1,Math.min(z,Math.max(zh,2),40));st.z=z;$('zoom').value=z}
+
+let pend=9,tm;
+function run(l){pend=Math.min(pend,l);clearTimeout(tm);$('status').innerHTML='<span class="busy">מחשב…</span>';
+  tm=setTimeout(()=>{const p=pend;pend=9;
+    try{if(p<=0){resample();kmeans(+$('k').value)}if(p<=1)merge(+$('th').value);if(p<=2)rows();if(p<=0)fit();render();if(p<=2)panels();
+      $('status').textContent='רחפו מעל התמונה לפרטי השורה. אפשר גם לגרור תמונה לכאן.'}
+    catch(e){$('status').textContent='שגיאה בעיבוד: '+e.message}},90)}
+
+const lvl={w:0,asp:0,k:0,th:1,maxr:2,minp:2,dith:2,zoom:3,grid:3};
+for(const r of document.querySelectorAll('input[type=range]')){const num=document.querySelector(`.num[data-for="${r.id}"]`);
+  r.addEventListener('input',()=>{if(num)num.value=r.value;if(r.id==='zoom')st.z=+r.value;run(lvl[r.id])});
+  if(num)num.addEventListener('change',()=>{const v=Math.min(+num.max,Math.max(+num.min,+num.value||+num.min));num.value=v;r.value=v;run(lvl[r.id])})}
+$('dith').addEventListener('change',()=>run(2));$('grid').addEventListener('change',()=>run(3));
+$('fit').addEventListener('click',()=>{fit();run(3)});
+
+function loadFile(f){if(!f||!f.type.startsWith('image/'))return;const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{st.src=im;$('sampleNote').style.display='none';run(0)};im.onerror=()=>toast('לא הצלחתי לקרוא את הקובץ');im.src=u}
+$('file').addEventListener('change',e=>loadFile(e.target.files[0]));
+const stg=$('stage');
+stg.addEventListener('dragover',e=>{e.preventDefault();stg.classList.add('drag')});
+stg.addEventListener('dragleave',()=>stg.classList.remove('drag'));
+stg.addEventListener('drop',e=>{e.preventDefault();stg.classList.remove('drag');loadFile(e.dataTransfer.files[0])});
+
+const cv=$('cv'),hl=$('hl');
+cv.addEventListener('pointermove',e=>{const z=st.z,x=Math.floor(e.offsetX/z),y=Math.floor(e.offsetY/z);
+  if(x<0||y<0||x>=st.W||y>=st.H)return;const k=st.idx[y*st.W+x],s=st.sets[y];
+  hl.style.display='block';hl.style.top=(y*z-2)+'px';hl.style.height=(z+4)+'px';
+  $('status').textContent=`שורה ${y+1} מלמעלה (${st.H-y} מלמטה) · עמודה ${x+1} · ${hex(st.pal[k].rgb).toUpperCase()} · ${s.length} צבעים בשורה: ${s.map(i=>hex(st.pal[i].rgb).toUpperCase()).join(', ')}`});
+cv.addEventListener('pointerleave',()=>{hl.style.display='none'});
+
+const cmp=$('cmp');
+const on=()=>{st.view='src';render()},off=()=>{if(st.view!=='q'){st.view='q';render()}};
+cmp.addEventListener('pointerdown',on);for(const ev of['pointerup','pointerleave','pointercancel'])cmp.addEventListener(ev,off);
+cmp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();on()}});cmp.addEventListener('keyup',off);
+
+$('pal').addEventListener('input',e=>{const k=e.target.dataset.k;if(k==null)return;st.pal[+k].rgb=unhex(e.target.value);
+  e.target.nextElementSibling.firstElementChild.textContent=e.target.value.toUpperCase();render()});
+$('copyHex').addEventListener('click',()=>{const t=st.pal.map(p=>hex(p.rgb).toUpperCase()).join('\n');
+  navigator.clipboard.writeText(t).then(()=>toast('הקודים הועתקו'),()=>toast('ההעתקה נחסמה בתצוגה הזו'))});
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+async function save(name,data){
+  let d=null;try{if(window.claude&&claude.use)d=await claude.use('downloads')}catch(e){}
+  if(d){try{await d.save({filename:name,data});toast('הקובץ נשמר')}catch(e){toast(e&&e.code==='declined'?'ההורדה בוטלה':'לא ניתן להוריד בתצוגה הזו')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click()}
+const blob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+const base=()=>`colors-${st.W}x${st.H}-${st.pal.length}c-max${+$('maxr').value}`;
+$('exPng').addEventListener('click',async()=>{paintSmall(false);save(base()+'.png',await blob(small))});
+$('exBig').addEventListener('click',async()=>{const z=Math.max(10,st.z),a=document.createElement('canvas'),b=document.createElement('canvas');
+  drawChart(a,b,z,true,false);const o=document.createElement('canvas'),g=12;o.width=a.width+b.width+g;o.height=a.height;const x=o.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(a,0,0);x.drawImage(b,a.width+g,0);save(base()+'-chart.png',await blob(o))});
+$('exCsv').addEventListener('click',()=>{const L=['row_from_top,row_from_bottom,colors,hex_list,pixel_counts'];
+  st.sets.forEach((s,y)=>{const c=s.map(k=>{let n=0;for(let x=0;x<st.W;x++)if(st.idx[y*st.W+x]===k)n++;return n});
+    L.push(`${y+1},${st.H-y},${s.length},"${s.map(k=>hex(st.pal[k].rgb).toUpperCase()).join(' ')}","${c.join(' ')}"`)});
+  save(base()+'-rows.csv','﻿'+L.join('\n'))});
+
+function sample(){const c=document.createElement('canvas');c.width=480;c.height=360;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,230);g.addColorStop(0,'#e9875a');g.addColorStop(.55,'#f6c99a');g.addColorStop(1,'#cfe0ea');x.fillStyle=g;x.fillRect(0,0,480,360);
+  g=x.createRadialGradient(330,120,10,330,120,80);g.addColorStop(0,'rgba(255,244,194,1)');g.addColorStop(1,'rgba(255,200,120,0)');x.fillStyle=g;x.beginPath();x.arc(330,120,80,0,7);x.fill();
+  x.fillStyle='#ffe08a';x.beginPath();x.arc(330,120,34,0,7);x.fill();
+  const hill=(y,amp,c1,c2,ph)=>{const gg=x.createLinearGradient(0,y-amp,0,360);gg.addColorStop(0,c1);gg.addColorStop(1,c2);x.fillStyle=gg;x.beginPath();x.moveTo(0,360);
+    for(let i=0;i<=480;i+=8)x.lineTo(i,y+Math.sin(i/70+ph)*amp);x.lineTo(480,360);x.fill()};
+  hill(205,18,'#8f9c6c','#5d6e45',0);hill(248,22,'#4f7a52','#2f5236',2);hill(296,14,'#2c4a3a','#1b2e25',4);
+  const r=rng(3);for(let i=0;i<46;i++){const fx=r()*480,fy=305+r()*55,s=3+r()*5;x.fillStyle=['#e0475b','#f4f1ea','#f5c542','#b65fd0'][i%4];
+    for(let p=0;p<5;p++){x.beginPath();x.arc(fx+Math.cos(p*1.256)*s,fy+Math.sin(p*1.256)*s,s*.7,0,7);x.fill()}x.fillStyle='#7a4b1e';x.beginPath();x.arc(fx,fy,s*.5,0,7);x.fill()}
+  return c}
+
+st.src=sample();run(0);
+let rw;window.addEventListener('resize',()=>{clearTimeout(rw);rw=setTimeout(()=>{if(st.idx){fit();render()}},200)});
+}
+</script>
+</body>
+</html>
